@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Garuda Soccer Showdown</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Russo+One&display=swap');
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #1a1a1a;
+            font-family: 'Russo One', sans-serif;
+            touch-action: none; /* Mencegah scroll pada mobile */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+
+        #game-container {
+            position: relative;
+            box-shadow: 0 0 50px rgba(0, 0, 0, 0.5);
+        }
+
+        canvas {
+            display: block;
+            border-radius: 4px;
+            background: #4CAF50;
+        }
+
+        /* UI Elements */
+        .ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .hud {
+            display: flex;
+            justify-content: space-between;
+            padding: 15px 30px;
+            color: white;
+            text-shadow: 2px 2px 0 #000;
+            font-size: 24px;
+            z-index: 10;
+        }
+
+        .score-board {
+            background: rgba(0, 0, 0, 0.5);
+            padding: 5px 15px;
+            border-radius: 20px;
+            display: flex;
+            gap: 20px;
+        }
+
+        .timer {
+            color: #ffeb3b;
+        }
+
+        /* Menus */
+        .menu-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            z-index: 20;
+            pointer-events: auto;
+            transition: opacity 0.3s;
+        }
+
+        h1 {
+            font-size: 48px;
+            margin-bottom: 10px;
+            color: #4CAF50;
+            text-shadow: 0 0 10px #4CAF50;
+            text-align: center;
+        }
+
+        .btn {
+            background: #FF5722;
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            font-size: 24px;
+            font-family: 'Russo One', sans-serif;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: transform 0.1s, background 0.2s;
+            box-shadow: 0 5px 0 #bf360c;
+            margin-top: 20px;
+        }
+
+        .btn:active {
+            transform: translateY(5px);
+            box-shadow: none;
+        }
+
+        .controls-hint {
+            margin-top: 30px;
+            font-size: 14px;
+            color: #aaa;
+            text-align: center;
+            line-height: 1.6;
+        }
+
+        /* Mobile Controls */
+        #mobile-controls {
+            display: none; /* Ditampilkan via JS jika touch device */
+            position: absolute;
+            bottom: 20px;
+            left: 0;
+            width: 100%;
+            height: 150px;
+            pointer-events: none;
+            z-index: 15;
+        }
+
+        .control-zone {
+            position: absolute;
+            bottom: 20px;
+            width: 120px;
+            height: 120px;
+            pointer-events: auto;
+        }
+
+        #joystick-zone { left: 30px; }
+        #action-zone { right: 30px; display: flex; justify-content: center; align-items: center;}
+
+        .joystick-base {
+            width: 100%;
+            height: 100%;
+            background: rgba(255, 255, 255, 0.1);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            position: relative;
+        }
+
+        .joystick-stick {
+            width: 50px;
+            height: 50px;
+            background: rgba(255, 255, 255, 0.5);
+            border-radius: 50%;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        .action-btn {
+            width: 80px;
+            height: 80px;
+            background: rgba(255, 87, 34, 0.5);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 14px;
+            color: white;
+            user-select: none;
+        }
+        
+        .action-btn:active { background: rgba(255, 87, 34, 0.8); }
+
+        /* Goal Text Animation */
+        #goal-message {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0);
+            font-size: 80px;
+            color: #FFD700;
+            text-shadow: 0 0 20px rgba(255, 215, 0, 0.8);
+            pointer-events: none;
+            z-index: 100;
+            transition: transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .hidden { display: none !important; }
+
+        @media (max-width: 600px) {
+            h1 { font-size: 32px; }
+            .hud { font-size: 18px; padding: 10px; }
+            .btn { padding: 10px 30px; font-size: 18px; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <canvas id="gameCanvas"></canvas>
+    
+    <!-- UI Layer -->
+    <div class="ui-layer">
+        <div class="hud">
+            <div class="score-board">
+                <span style="color:#2196F3">KITA: <span id="score-p1">0</span></span>
+                <span>-</span>
+                <span style="color:#F44336">LAWAN: <span id="score-p2">0</span></span>
+            </div>
+            <div class="timer">WAKTU: <span id="time-display">90</span></div>
+        </div>
+    </div>
+
+    <!-- Goal Message -->
+    <div id="goal-message">GOL!!!</div>
+
+    <!-- Main Menu -->
+    <div id="main-menu" class="menu-screen">
+        <h1>GARUDA<br>SOCCER SHOWDOWN</h1>
+        <p>Jadilah Juara Lapangan!</p>
+        <button class="btn" onclick="startGame()">MAIN SEKARANG</button>
+        <div class="controls-hint">
+            PC: Arrow Keys / WASD untuk Gerak, Spasi untuk Lari<br>
+            Mobile: Gunakan Joystick & Tombol Lari
+        </div>
+    </div>
+
+    <!-- Game Over Screen -->
+    <div id="game-over" class="menu-screen hidden">
+        <h1 id="result-title">WAKTU HABIS</h1>
+        <p id="result-score">Skor Akhir: 0 - 0</p>
+        <button class="btn" onclick="resetGame()">MAIN LAGI</button>
+    </div>
+
+    <!-- Mobile Controls -->
+    <div id="mobile-controls">
+        <div id="joystick-zone" class="control-zone">
+            <div class="joystick-base">
+                <div class="joystick-stick" id="stick"></div>
+            </div>
+        </div>
+        <div id="action-zone" class="control-zone">
+            <div class="action-btn" id="sprint-btn">LARI</div>
+        </div>
+    </div>
+</div>
+
+<script>
+    /**
+     * GARUDA SOCCER SHOWDOWN
+     * Simple Arcade Soccer Logic
+     */
+
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    
+    // Game State
+    let gameActive = false;
+    let lastTime = 0;
+    let scoreP1 = 0;
+    let scoreP2 = 0;
+    let gameTime = 90;
+    let timerInterval = null;
+    let isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+    
+    // Config
+    const FIELD_WIDTH = 800;
+    const FIELD_HEIGHT = 450;
+    const GOAL_SIZE = 120;
+    const PLAYER_RADIUS = 18;
+    const BALL_RADIUS = 10;
+    const FRICTION = 0.98;
+    const PLAYER_SPEED = 4;
+    const PLAYER_SPRINT = 7;
+    
+    // Setup Canvas Resolution
+    function resize() {
+        let scale = Math.min(window.innerWidth / FIELD_WIDTH, window.innerHeight / FIELD_HEIGHT);
+        // Limit max scale for desktop to prevent it looking too huge
+        if (!isMobile && scale > 1.2) scale = 1.2;
+        
+        canvas.width = FIELD_WIDTH;
+        canvas.height = FIELD_HEIGHT;
+        
+        canvas.style.width = (FIELD_WIDTH * scale) + 'px';
+        canvas.style.height = (FIELD_HEIGHT * scale) + 'px';
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    if (isMobile) {
+        document.getElementById('mobile-controls').style.display = 'block';
+    }
+
+    // Audio Context (Synthesized Sounds)
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    const audioCtx = new AudioContext();
+
+    function playSound(type) {
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gainNode = audioCtx.createGain();
+        osc.connect(gainNode);
+        gainNode.connect(audioCtx.destination);
+
+        if (type === 'kick') {
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(150, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+            gainNode.gain.setValueAtTime(0.5, audioCtx.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.1);
+        } else if (type === 'whistle') {
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(2000, audioCtx.currentTime);
+            osc.frequency.linearRampToValueAtTime(2500, audioCtx.currentTime + 0.1);
+            gainNode.gain.setValueAtTime(0.3, audioCtx.currentTime);
+            gainNode.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 0.5);
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.5);
+        } else if (type === 'goal') {
+             // Simple cheering effect sound
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(400, audioCtx.currentTime);
+            osc.frequency.linearRampToValueAtTime(600, audioCtx.currentTime + 0.2);
+            gainNode.gain.setValueAtTime(0.3, audioCtx.currentTime);
+            gainNode.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 1.0);
+            osc.start();
+            osc.stop(audioCtx.currentTime + 1.0);
+        }
+    }
+
+    // Input Handling
+    const keys = {};
+    const joystick = { x: 0, y: 0, active: false };
+    const sprintBtn = { active: false };
+
+    window.addEventListener('keydown', e => keys[e.code] = true);
+    window.addEventListener('keyup', e => keys[e.code] = false);
+
+    // Joystick Logic
+    const stick = document.getElementById('stick');
+    const joystickZone = document.getElementById('joystick-zone');
+    let joyStartX, joyStartY;
+
+    joystickZone.addEventListener('touchstart', e => {
+        e.preventDefault();
+        const touch = e.touches[0];
+        joyStartX = touch.clientX;
+        joyStartY = touch.clientY;
+        joystick.active = true;
+    }, {passive: false});
+
+    joystickZone.addEventListener('touchmove', e => {
+        e.preventDefault();
+        if (!joystick.active) return;
+        const touch = e.touches[0];
+        const dx = touch.clientX - joyStartX;
+        const dy = touch.clientY - joyStartY;
+        const distance = Math.min(Math.sqrt(dx*dx + dy*dy), 25);
+        const angle = Math.atan2(dy, dx);
+        
+        joystick.x = Math.cos(angle);
+        joystick.y = Math.sin(angle);
+        
+        stick.style.transform = `translate(calc(-50% + ${Math.cos(angle)*distance}px), calc(-50% + ${Math.sin(angle)*distance}px))`;
+    }, {passive: false});
+
+    const resetJoystick = () => {
+        joystick.active = false;
+        joystick.x = 0;
+        joystick.y = 0;
+        stick.style.transform = `translate(-50%, -50%)`;
+    };
+    joystickZone.addEventListener('touchend', resetJoystick);
+    joystickZone.addEventListener('touchcancel', resetJoystick);
+
+    const sBtn = document.getElementById('sprint-btn');
+    sBtn.addEventListener('touchstart', (e) => { e.preventDefault(); sprintBtn.active = true; sBtn.style.background = 'rgba(255, 87, 34, 0.8)'; });
+    sBtn.addEventListener('touchend', (e) => { e.preventDefault(); sprintBtn.active = false; sBtn.style.background = 'rgba(255, 87, 34, 0.5)'; });
+
+    // Classes
+    class Ball {
+        constructor() {
+            this.reset();
+        }
+        
+        reset() {
+            this.x = FIELD_WIDTH / 2;
+            this.y = FIELD_HEIGHT / 2;
+            this.vx = 0;
+            this.vy = 0;
+            this.radius = BALL_RADIUS;
+        }
+        
+        update() {
+            this.x += this.vx;
+            this.y += this.vy;
+            
+            // Friction
+            this.vx *= FRICTION;
+            this.vy *= FRICTION;
+            
+            // Walls
+            if (this.x - this.radius < 0) {
+                this.x = this.radius;
+                this.vx *= -0.8;
+                this.checkGoal('left');
+            }
+            if (this.x + this.radius > FIELD_WIDTH) {
+                this.x = FIELD_WIDTH - this.radius;
+                this.vx *= -0.8;
+                this.checkGoal('right');
+            }
+            if (this.y - this.radius < 0) {
+                this.y = this.radius;
+                this.vy *= -0.8;
+            }
+            if (this.y + this.radius > FIELD_HEIGHT) {
+                this.y = FIELD_HEIGHT - this.radius;
+                this.vy *= -0.8;
+            }
+        }
+        
+        checkGoal(side) {
+            // Check if within goal Y range
+            const goalTop = (FIELD_HEIGHT - GOAL_SIZE) / 2;
+            const goalBottom = (FIELD_HEIGHT + GOAL_SIZE) / 2;
+            
+            if (this.y > goalTop && this.y < goalBottom) {
+                // Determine precision - is it actually in the net?
+                // For arcade feel, hitting the back wall inside goal zone counts
+                goalScored(side === 'left' ? 2 : 1);
+            }
+        }
+
+        draw() {
+            ctx.save();
+            ctx.translate(this.x, this.y);
+            // Simple soccer ball pattern rotation simulation (visual only)
+            const speed = Math.sqrt(this.vx*this.vx + this.vy*this.vy);
+            ctx.rotate(Date.now() / 100 * speed); 
+            
+            ctx.beginPath();
+            ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+            ctx.fillStyle = 'white';
+            ctx.fill();
+            ctx.strokeStyle = 'black';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            
+            // Pattern
+            ctx.beginPath();
+            ctx.arc(0, 0, this.radius/2, 0, Math.PI * 2);
+            ctx.fillStyle = 'black';
+            ctx.fill();
+            
+            ctx.restore();
+        }
+    }
+
+    class Player {
+        constructor(x, y, color, isAI) {
+            this.startX = x;
+            this.startY = y;
+            this.x = x;
+            this.y = y;
+            this.color = color;
+            this.radius = PLAYER_RADIUS;
+            this.isAI = isAI;
+            this.vx = 0;
+            this.vy = 0;
+        }
+
+        reset() {
+            this.x = this.startX;
+            this.y = this.startY;
+            this.vx = 0;
+            this.vy = 0;
+        }
+
+        update(ball) {
+            let speed = PLAYER_SPEED;
+            let moveX = 0;
+            let moveY = 0;
+
+            if (!this.isAI) {
+                // Human Controls
+                const isSprinting = keys['Space'] || keys['ShiftLeft'] || sprintBtn.active;
+                if (isSprinting) speed = PLAYER_SPRINT;
+
+                if (keys['ArrowUp'] || keys['KeyW']) moveY = -1;
+                if (keys['ArrowDown'] || keys['KeyS']) moveY = 1;
+                if (keys['ArrowLeft'] || keys['KeyA']) moveX = -1;
+                if (keys['ArrowRight'] || keys['KeyD']) moveX = 1;
+
+                if (joystick.active) {
+                    moveX = joystick.x;
+                    moveY = joystick.y;
+                }
+            } else {
+                // AI Logic (Simple)
+                // 1. Move towards ball
+                let targetX = ball.x;
+                let targetY = ball.y;
+
+                // 2. Defensive positioning: if ball is far on opponent side, stay near center
+                if (ball.x < FIELD_WIDTH/2 - 100) {
+                    targetX = FIELD_WIDTH/2 + 50;
+                    targetY = ball.y; 
+                }
+
+                // 3. Attack: if ball is on our side, charge
+                const dx = targetX - this.x;
+                const dy = targetY - this.y;
+                const dist = Math.sqrt(dx*dx + dy*dy);
+                
+                if (dist > 0) {
+                    moveX = dx / dist;
+                    moveY = dy / dist;
+                }
+                
+                // AI Sprints if ball is close and ahead
+                if (dist < 200 && ball.x > this.x) speed = PLAYER_SPRINT * 0.9; // Slightly slower than human max
+                else speed = PLAYER_SPEED * 0.9;
+            }
+
+            // Normalize vector (prevent super speed on diagonal)
+            // But only if not using joystick (which is already normalized 0-1)
+            if (!joystick.active && !this.isAI && moveX !== 0 && moveY !== 0) {
+                const len = Math.sqrt(moveX*moveX + moveY*moveY);
+                moveX /= len;
+                moveY /= len;
+            }
+
+            this.x += moveX * speed;
+            this.y += moveY * speed;
+
+            // Constrain to field
+            this.x = Math.max(this.radius, Math.min(FIELD_WIDTH - this.radius, this.x));
+            this.y = Math.max(this.radius, Math.min(FIELD_HEIGHT - this.radius, this.y));
+
+            // Ball Collision
+            const dx = ball.x - this.x;
+            const dy = ball.y - this.y;
+            const dist = Math.sqrt(dx*dx + dy*dy);
+
+            if (dist < this.radius + ball.radius) {
+                // Kick logic
+                const angle = Math.atan2(dy, dx);
+                const force = 8; // Kick power
+                
+                ball.vx = Math.cos(angle) * force + (moveX * 2);
+                ball.vy = Math.sin(angle) * force + (moveY * 2);
+                
+                // Separate objects so they don't stick
+                const overlap = (this.radius + ball.radius) - dist;
+                ball.x += Math.cos(angle) * overlap;
+                ball.y += Math.sin(angle) * overlap;
+
+                playSound('kick');
+            }
+        }
+
+        draw() {
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+            ctx.fillStyle = this.color;
+            ctx.fill();
+            
+            // Add detail (border)
+            ctx.strokeStyle = 'white';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+
+            // Add marker for player
+            if (!this.isAI) {
+                ctx.beginPath();
+                ctx.moveTo(this.x - 5, this.y - 10);
+                ctx.lineTo(this.x + 5, this.y - 10);
+                ctx.lineTo(this.x, this.y - 5);
+                ctx.fillStyle = '#ffeb3b';
+                ctx.fill();
+            }
+        }
+    }
+
+    class Particle {
+        constructor(x, y, color) {
+            this.x = x;
+            this.y = y;
+            this.vx = (Math.random() - 0.5) * 10;
+            this.vy = (Math.random() - 0.5) * 10;
+            this.life = 1.0;
+            this.color = color;
+        }
+        update() {
+            this.x += this.vx;
+            this.y += this.vy;
+            this.vy += 0.2; // Gravity
+            this.life -= 0.02;
+        }
+        draw() {
+            ctx.globalAlpha = this.life;
+            ctx.fillStyle = this.color;
+            ctx.fillRect(this.x, this.y, 4, 4);
+            ctx.globalAlpha = 1.0;
+        }
+    }
+
+    // Initialize Objects
+    const ball = new Ball();
+    const player1 = new Player(100, FIELD_HEIGHT/2, '#2196F3', false); // Blue (User)
+    const player2 = new Player(FIELD_WIDTH - 100, FIELD_HEIGHT/2, '#F44336', true); // Red (AI)
+    let particles = [];
+
+    // Game Functions
+    function startGame() {
+        document.getElementById('main-menu').classList.add('hidden');
+        document.getElementById('game-over').classList.add('hidden');
+        
+        scoreP1 = 0;
+        scoreP2 = 0;
+        gameTime = 90;
+        updateScoreBoard();
+        
+        gameActive = true;
+        resetPositions();
+        playSound('whistle');
+
+        if (timerInterval) clearInterval(timerInterval);
+        timerInterval = setInterval(() => {
+            if (!gameActive) return;
+            gameTime--;
+            document.getElementById('time-display').innerText = gameTime;
+            if (gameTime <= 0) endGame();
+        }, 1000);
+
+        gameLoop();
+    }
+
+    function resetPositions() {
+        ball.reset();
+        player1.reset();
+        player2.reset();
+        particles = [];
+    }
+
+    function goalScored(whoScored) {
+        playSound('goal');
+        playSound('whistle');
+        
+        // Effects
+        shakeScreen();
+        createConfetti(whoScored === 1 ? FIELD_WIDTH - 50 : 50, FIELD_HEIGHT/2);
+
+        // Score update
+        if (whoScored === 1) scoreP1++;
+        else scoreP2++;
+        updateScoreBoard();
+
+        // UI Message
+        const msg = document.getElementById('goal-message');
+        msg.style.transform = "translate(-50%, -50%) scale(1)";
+        
+        gameActive = false; // Pause momentarily
+
+        setTimeout(() => {
+            msg.style.transform = "translate(-50%, -50%) scale(0)";
+            if (gameTime > 0) {
+                resetPositions();
+                gameActive = true;
+            }
+        }, 2000);
+    }
+
+    function updateScoreBoard() {
+        document.getElementById('score-p1').innerText = scoreP1;
+        document.getElementById('score-p2').innerText = scoreP2;
+    }
+
+    function endGame() {
+        gameActive = false;
+        clearInterval(timerInterval);
+        playSound('whistle');
+        playSound('whistle');
+        
+        const gameOverScreen = document.getElementById('game-over');
+        gameOverScreen.classList.remove('hidden');
+        
+        const resultTitle = document.getElementById('result-title');
+        if (scoreP1 > scoreP2) {
+            resultTitle.innerText = "KAMU MENANG!";
+            resultTitle.style.color = "#4CAF50";
+        } else if (scoreP1 < scoreP2) {
+            resultTitle.innerText = "KAMU KALAH!";
+            resultTitle.style.color = "#F44336";
+        } else {
+            resultTitle.innerText = "SERI!";
+            resultTitle.style.color = "#FFEB3B";
+        }
+        
+        document.getElementById('result-score').innerText = `Skor Akhir: ${scoreP1} - ${scoreP2}`;
+    }
+    
+    function resetGame() {
+        startGame();
+    }
+
+    // Visual Effects
+    let shakeIntensity = 0;
+    function shakeScreen() {
+        shakeIntensity = 20;
+    }
+
+    function createConfetti(x, y) {
+        for(let i=0; i<50; i++) {
+            particles.push(new Particle(x, y, `hsl(${Math.random()*360}, 100%, 50%)`));
+        }
+    }
+
+    function drawField() {
+        // Grass Pattern
+        ctx.fillStyle = '#388E3C';
+        ctx.fillRect(0, 0, FIELD_WIDTH, FIELD_HEIGHT);
+        
+        ctx.fillStyle = '#4CAF50';
+        const stripeWidth = 50;
+        for (let i = 0; i < FIELD_WIDTH; i += stripeWidth * 2) {
+            ctx.fillRect(i, 0, stripeWidth, FIELD_HEIGHT);
+        }
+
+        // Lines
+        ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+        ctx.lineWidth = 4;
+
+        // Border
+        ctx.strokeRect(5, 5, FIELD_WIDTH-10, FIELD_HEIGHT-10);
+
+        // Center Line
+        ctx.beginPath();
+        ctx.moveTo(FIELD_WIDTH/2, 5);
+        ctx.lineTo(FIELD_WIDTH/2, FIELD_HEIGHT-5);
+        ctx.stroke();
+
+        // Center Circle
+        ctx.beginPath();
+        ctx.arc(FIELD_WIDTH/2, FIELD_HEIGHT/2, 60, 0, Math.PI*2);
+        ctx.stroke();
+
+        // Goals
+        const goalTop = (FIELD_HEIGHT - GOAL_SIZE) / 2;
+        
+        // Left Goal Box
+        ctx.strokeRect(5, goalTop - 20, 60, GOAL_SIZE + 40);
+        
+        // Right Goal Box
+        ctx.strokeRect(FIELD_WIDTH - 65, goalTop - 20, 60, GOAL_SIZE + 40);
+
+        // Net (Visual indicator of goal zone)
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.2)';
+        ctx.fillRect(0, goalTop, 5, GOAL_SIZE);
+        ctx.fillRect(FIELD_WIDTH-5, goalTop, 5, GOAL_SIZE);
+    }
+
+    // Main Loop
+    function gameLoop() {
+        // Clear
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // Screenshake effect
+        ctx.save();
+        if (shakeIntensity > 0) {
+            const dx = (Math.random() - 0.5) * shakeIntensity;
+            const dy = (Math.random() - 0.5) * shakeIntensity;
+            ctx.translate(dx, dy);
+            shakeIntensity *= 0.9;
+            if (shakeIntensity < 0.5) shakeIntensity = 0;
+        }
+
+        // Draw Field
+        drawField();
+
+        // Update Logic (only if active)
+        if (gameActive) {
+            player1.update(ball);
+            player2.update(ball);
+            ball.update();
+        }
+
+        // Draw Entities
+        player1.draw();
+        player2.draw();
+        ball.draw();
+
+        // Particles
+        particles.forEach((p, index) => {
+            p.update();
+            p.draw();
+            if (p.life <= 0) particles.splice(index, 1);
+        });
+
+        ctx.restore();
+
+        if (gameActive || particles.length > 0 || shakeIntensity > 0) {
+            requestAnimationFrame(gameLoop);
+        }
+    }
+
+    // Initial Draw
+    drawField();
+    player1.draw();
+    player2.draw();
+    ball.draw();
+
+</script>
+</body>
+</html>
